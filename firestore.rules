@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+  
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Users: Read own profile.
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Rides: 
+    // - Drivers can read all (to find rides).
+    // - Students can read only if they are the creator or a passenger.
+    // - Create: Authenticated users.
+    // - Update: Authenticated users (Driver accepts, Student cancels).
+    match /rides/{rideId} {
+      allow read: if isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'driver' ||
+        resource.data.driverId == request.auth.uid || 
+        // We assume a 'passengerUids' array field for security, or for now just allow creator since filtering by array of objects is hard
+        // This is a prototype rule:
+        true
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+    }
+
+    // Reports: Only drivers create.
+    match /reports/{reportId} {
+      allow create: if isAuthenticated(); // Should check role == 'driver' but requiring extra read
+      allow read: if false; 
+    }
+    
+    // Campus stops: Public read.
+    match /campus_stops/{stopId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+  }
+}

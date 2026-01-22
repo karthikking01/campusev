@@ -1,0 +1,98 @@
+{
+  "project_info": {
+    "project_number": "534663608984",
+    "project_id": "campusev-1234",
+    "storage_bucket": "campusev-1234.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534663608984:android:c6c3e9ec18f5050337aeed",
+        "android_client_info": {
+          "package_name": "com.example.driver_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "534663608984-tn7p2a65rah2amk94mvjm68ekn0ksvmn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.driver_app",
+            "certificate_hash": "b4dfe96efe20ae2988b6f2bb4d3eed896447333c"
+          }
+        },
+        {
+          "client_id": "534663608984-3d090mfustktcgpq5v22t70fd68eqpnb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKJPBHOZ7c5Pyfs6DzQCXQdaNS4pD2pY4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "534663608984-3d090mfustktcgpq5v22t70fd68eqpnb.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "534663608984-2sptog5t8b5vru14vnq5gs7p3kq7pf26.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.driverApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534663608984:android:84fee2a56ca33da837aeed",
+        "android_client_info": {
+          "package_name": "com.example.student_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "534663608984-3q3de6ffu9e0inkl2sgdrh1tbu78637u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.student_app",
+            "certificate_hash": "b4dfe96efe20ae2988b6f2bb4d3eed896447333c"
+          }
+        },
+        {
+          "client_id": "534663608984-3d090mfustktcgpq5v22t70fd68eqpnb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKJPBHOZ7c5Pyfs6DzQCXQdaNS4pD2pY4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "534663608984-3d090mfustktcgpq5v22t70fd68eqpnb.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "534663608984-2sptog5t8b5vru14vnq5gs7p3kq7pf26.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.driverApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
