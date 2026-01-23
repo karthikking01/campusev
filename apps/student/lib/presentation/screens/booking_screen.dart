@@ -48,7 +48,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             // Pickup Dropdown
             DropdownButtonFormField<String>(
               decoration: const InputDecoration(labelText: 'Pickup Location', border: OutlineInputBorder()),
-              value: _pickup,
+              initialValue: _pickup,
               items: mockStops.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
               onChanged: (val) => setState(() => _pickup = val),
             ),
@@ -57,7 +57,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             // Drop Dropdown
             DropdownButtonFormField<String>(
               decoration: const InputDecoration(labelText: 'Drop Location', border: OutlineInputBorder()),
-              value: _drop,
+              initialValue: _drop,
               items: mockStops.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
               onChanged: (val) => setState(() => _drop = val),
             ),

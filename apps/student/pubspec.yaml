@@ -16,7 +16,7 @@ dependencies:
   cloud_firestore: ^4.13.0
   shared_models:
     path: ../../packages/shared_models
-  google_sign_in: ^7.2.0
+  google_sign_in: ^6.2.0
 
 dev_dependencies:
   flutter_test:

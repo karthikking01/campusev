@@ -31,7 +31,8 @@ class AuthNotifier extends StateNotifier<LoginState> {
 
   Future<void> sendOtp(String email) async {
     if (!email.endsWith('@nitj.ac.in')) {
-      state = LoginState(step: LoginStep.emailInput, error: 'Email must end with @nitj.ac.in');
+      state = LoginState(
+          step: LoginStep.emailInput, error: 'Email must end with @nitj.ac.in');
       return;
     }
 
@@ -65,41 +66,47 @@ class AuthNotifier extends StateNotifier<LoginState> {
         state = LoginState(step: LoginStep.success, email: state.email);
       } catch (e) {
         state = LoginState(
-            step: LoginStep.otpInput, 
-            email: state.email, 
-            error: 'Failed to sign in: $e'
-        );
+            step: LoginStep.otpInput,
+            email: state.email,
+            error: 'Failed to sign in: $e');
       }
     } else {
       state = LoginState(
-          step: LoginStep.otpInput, 
-          email: state.email, 
-          error: 'Invalid OTP'
-      );
+          step: LoginStep.otpInput, email: state.email, error: 'Invalid OTP');
     }
   }
 
   Future<void> signInWithGoogle() async {
     state = LoginState(step: LoginStep.loading);
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-      
-      if (googleUser == null) {
-         // User canceled
-         state = LoginState(step: LoginStep.emailInput);
-         return;
+      // Google Sign-In is not supported on Linux
+      if (defaultTargetPlatform.toString().contains('linux')) {
+        state = LoginState(
+            step: LoginStep.emailInput,
+            error: 'Google Sign-In is not available on this platform');
+        return;
       }
-      
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+
+      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+
+      if (googleUser == null) {
+        // User canceled
+        state = LoginState(step: LoginStep.emailInput);
+        return;
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final OAuthCredential credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-      
+
       await FirebaseAuth.instance.signInWithCredential(credential);
       state = LoginState(step: LoginStep.success, email: googleUser.email);
     } catch (e) {
-      state = LoginState(step: LoginStep.emailInput, error: 'Google Sign-In failed: $e');
+      state = LoginState(
+          step: LoginStep.emailInput, error: 'Google Sign-In failed: $e');
     }
   }
 
@@ -113,5 +120,9 @@ final authProvider = StateNotifierProvider<AuthNotifier, LoginState>((ref) {
 });
 
 final authStateChangesProvider = StreamProvider<User?>((ref) {
+  // Firebase is not available on Linux, return null stream
+  if (defaultTargetPlatform.toString().contains('linux')) {
+    return Stream.value(null);
+  }
   return FirebaseAuth.instance.authStateChanges();
 });

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart'; // Mock usage for now
+// Mock usage for now
 
 // Mock model extension for UI
 class RideRequest {
