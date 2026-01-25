@@ -79,6 +79,7 @@ Accept all licenses by typing `y` when prompted.
    dart pub global activate flutterfire_cli
    ```
 4. **Get SHA-1 for Google Sign-In**:
+
    ```powershell
    keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
    ```
@@ -187,4 +188,3 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev
 - **Google Sign-In**:
   - Get SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
   - Add SHA-1 to Firebase Console > Project Settings.
-

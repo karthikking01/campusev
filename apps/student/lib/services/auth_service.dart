@@ -110,6 +110,16 @@ class AuthNotifier extends StateNotifier<LoginState> {
     }
   }
 
+  Future<void> signOut() async {
+    await FirebaseAuth.instance.signOut();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (e) {
+      // Ignore
+    }
+    state = LoginState(step: LoginStep.emailInput);
+  }
+
   void reset() {
     state = LoginState(step: LoginStep.emailInput);
   }

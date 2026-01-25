@@ -31,7 +31,8 @@ class AuthNotifier extends StateNotifier<LoginState> {
 
   Future<void> sendOtp(String email) async {
     if (!email.endsWith('@nitj.ac.in')) {
-      state = LoginState(step: LoginStep.emailInput, error: 'Email must end with @nitj.ac.in');
+      state = LoginState(
+          step: LoginStep.emailInput, error: 'Email must end with @nitj.ac.in');
       return;
     }
 
@@ -65,17 +66,13 @@ class AuthNotifier extends StateNotifier<LoginState> {
         state = LoginState(step: LoginStep.success, email: state.email);
       } catch (e) {
         state = LoginState(
-            step: LoginStep.otpInput, 
-            email: state.email, 
-            error: 'Failed to sign in: $e'
-        );
+            step: LoginStep.otpInput,
+            email: state.email,
+            error: 'Failed to sign in: $e');
       }
     } else {
       state = LoginState(
-          step: LoginStep.otpInput, 
-          email: state.email, 
-          error: 'Invalid OTP'
-      );
+          step: LoginStep.otpInput, email: state.email, error: 'Invalid OTP');
     }
   }
 
@@ -83,23 +80,35 @@ class AuthNotifier extends StateNotifier<LoginState> {
     state = LoginState(step: LoginStep.loading);
     try {
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-      
+
       if (googleUser == null) {
-         state = LoginState(step: LoginStep.emailInput);
-         return;
+        state = LoginState(step: LoginStep.emailInput);
+        return;
       }
-      
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final OAuthCredential credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-      
+
       await FirebaseAuth.instance.signInWithCredential(credential);
       state = LoginState(step: LoginStep.success, email: googleUser.email);
     } catch (e) {
-      state = LoginState(step: LoginStep.emailInput, error: 'Google Sign-In failed: $e');
+      state = LoginState(
+          step: LoginStep.emailInput, error: 'Google Sign-In failed: $e');
     }
+  }
+
+  Future<void> signOut() async {
+    await FirebaseAuth.instance.signOut();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (e) {
+      // Ignore errors if not signed in with Google
+    }
+    state = LoginState(step: LoginStep.emailInput);
   }
 
   void reset() {
