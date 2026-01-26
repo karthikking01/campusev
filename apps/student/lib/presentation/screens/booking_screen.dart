@@ -201,6 +201,54 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                     );
                   }
 
+                  if (ride.status == 'completed') {
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.teal),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.celebration, color: Colors.teal.shade700),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  "Ride Completed! +5 Points",
+                                  style: TextStyle(
+                                    color: Colors.teal.shade700,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              icon: const Icon(Icons.add),
+                              label: const Text("Book Another Ride"),
+                              onPressed: () {
+                                setState(() {
+                                  _activeRideId = null;
+                                  _pickup = null;
+                                  _drop = null;
+                                  _priority = 'standard';
+                                  _hasLuggage = false;
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   return Column(
                     children: [
                       const LinearProgressIndicator(),
@@ -208,8 +256,40 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       Text("Status: ${ride.status.toUpperCase()}",
                           style: const TextStyle(fontWeight: FontWeight.bold)),
                       TextButton(
-                          onPressed: () => setState(() => _activeRideId = null),
-                          child: const Text("Cancel Request"))
+                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        onPressed: () async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Cancel Ride?'),
+                              content: const Text(
+                                'Cancelling a ride will deduct 3 points from your trust score. Continue?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, false),
+                                  child: const Text('Keep Request'),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                  onPressed: () => Navigator.pop(context, true),
+                                  child: const Text('Cancel Ride'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            final userEmail = ref.read(authProvider).email ?? 'Guest';
+                            await ref.read(rideServiceProvider).cancelRide(_activeRideId!, userEmail);
+                            if (mounted) {
+                              setState(() => _activeRideId = null);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Ride cancelled. -3 trust points.')),
+                              );
+                            }
+                          }
+                        },
+                        child: const Text("Cancel Request (-3 pts)"),
+                      )
                     ],
                   );
                 },

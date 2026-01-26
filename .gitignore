@@ -1,0 +1,56 @@
+# Environment secrets - DO NOT COMMIT!
+.env
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Firebase secrets - DO NOT COMMIT!
+**/firebase_options.dart
+**/google-services.json
+**/GoogleService-Info.plist
+
+# Firebase debug logs
+firebase-debug.log
+firebase-debug.*.log
+
+# Flutter/Dart
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub/
+**/pubspec.lock
+
+# Android
+**/android/.gradle/
+**/android/local.properties
+**/android/*.keystore
+**/android/key.properties
+**/*.jks
+
+# iOS
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework/
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Podfile.lock
+
+# Miscellaneous
+*.log
+*.pyc
+*.swp
+*.swo
+*~

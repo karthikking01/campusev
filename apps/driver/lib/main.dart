@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
-import 'presentation/screens/ride_queue_screen.dart';
+import 'presentation/screens/ride_tracking_screen.dart';
 import 'presentation/screens/login_screen.dart';
 import 'services/auth_service.dart';
 
@@ -17,9 +17,11 @@ void main() async {
 
 final _routerProvider = Provider<GoRouter>((ref) {
   final authStateAsync = ref.watch(authStateChangesProvider);
+  final loginState = ref.watch(authProvider);
   
   return GoRouter(
     initialLocation: '/',
+    debugLogDiagnostics: true, // Enable GoRouter debug logging
     routes: [
       GoRoute(
         path: '/login',
@@ -27,18 +29,48 @@ final _routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/',
-        builder: (context, state) => const RideQueueScreen(),
+        builder: (context, state) => const RideTrackingScreen(),
       ),
     ],
     redirect: (context, state) {
-      if (authStateAsync.isLoading) return null;
+      debugPrint('=== ROUTER REDIRECT ===');
+      debugPrint('authStateAsync.isLoading: ${authStateAsync.isLoading}');
+      debugPrint('authStateAsync.value: ${authStateAsync.value}');
+      debugPrint('loginState.step: ${loginState.step}');
+      debugPrint('current path: ${state.uri.path}');
+      
+      if (authStateAsync.isLoading) {
+        debugPrint('-> Auth loading, returning null');
+        return null;
+      }
 
       final isLoggedIn = authStateAsync.value != null;
       final isLoggingIn = state.uri.path == '/login';
+      
+      // Check if driver type selection is complete
+      final hasSelectedDriverType = loginState.step == LoginStep.success;
+      
+      debugPrint('isLoggedIn: $isLoggedIn, isLoggingIn: $isLoggingIn, hasSelectedDriverType: $hasSelectedDriverType');
 
-      if (!isLoggedIn && !isLoggingIn) return '/login';
-      if (isLoggedIn && isLoggingIn) return '/';
+      // Not logged in -> go to login
+      if (!isLoggedIn && !isLoggingIn) {
+        debugPrint('-> Not logged in, redirecting to /login');
+        return '/login';
+      }
+      
+      // Logged in but hasn't selected driver type -> stay on login screen
+      if (isLoggedIn && !hasSelectedDriverType && !isLoggingIn) {
+        debugPrint('-> Logged in but no driver type, redirecting to /login');
+        return '/login';
+      }
+      
+      // Fully authenticated with driver type selected -> go to queue
+      if (isLoggedIn && hasSelectedDriverType && isLoggingIn) {
+        debugPrint('-> Fully authenticated, redirecting to /');
+        return '/';
+      }
 
+      debugPrint('-> No redirect needed');
       return null;
     },
   );

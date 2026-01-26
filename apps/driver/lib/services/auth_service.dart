@@ -6,28 +6,57 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 // State for the Login UI
-enum LoginStep { emailInput, otpInput, loading, success, error }
+enum LoginStep { emailInput, otpInput, loading, selectDriverType, success, error }
+
+// Driver type enum
+enum DriverType { ev, ambulance }
 
 class LoginState {
   final LoginStep step;
   final String? error;
   final String? email;
+  final DriverType? driverType;
 
-  LoginState({required this.step, this.error, this.email});
+  LoginState({required this.step, this.error, this.email, this.driverType});
 
-  LoginState copyWith({LoginStep? step, String? error, String? email}) {
+  LoginState copyWith({LoginStep? step, String? error, String? email, DriverType? driverType}) {
     return LoginState(
       step: step ?? this.step,
       error: error,
       email: email ?? this.email,
+      driverType: driverType ?? this.driverType,
     );
   }
 }
 
 class AuthNotifier extends StateNotifier<LoginState> {
-  AuthNotifier() : super(LoginState(step: LoginStep.emailInput));
+  AuthNotifier() : super(LoginState(step: LoginStep.emailInput)) {
+    // Listen for existing auth session
+    _checkExistingAuth();
+  }
 
   String? _generatedOtp;
+
+  /// Check if user is already authenticated from a previous session
+  /// Uses authStateChanges to properly wait for Firebase to load persisted session
+  Future<void> _checkExistingAuth() async {
+    // Wait a brief moment for Firebase to initialize
+    await Future.delayed(const Duration(milliseconds: 100));
+    
+    // Check current user after Firebase has initialized
+    final currentUser = FirebaseAuth.instance.currentUser;
+    debugPrint('_checkExistingAuth: currentUser = $currentUser');
+    debugPrint('_checkExistingAuth: current step = ${state.step}');
+    
+    if (currentUser != null && state.step == LoginStep.emailInput) {
+      // User is already signed in, show driver type selection
+      debugPrint('_checkExistingAuth: Found existing user, showing driver type selection');
+      state = LoginState(
+        step: LoginStep.selectDriverType,
+        email: currentUser.email,
+      );
+    }
+  }
 
   Future<void> sendOtp(String email) async {
     if (!email.endsWith('@nitj.ac.in')) {
@@ -54,23 +83,38 @@ class AuthNotifier extends StateNotifier<LoginState> {
   }
 
   Future<void> verifyOtp(String otp) async {
-    if (state.step != LoginStep.otpInput) return;
+    debugPrint('verifyOtp called with otp: $otp');
+    debugPrint('verifyOtp: current step = ${state.step}');
+    debugPrint('verifyOtp: expected otp = $_generatedOtp');
+    
+    if (state.step != LoginStep.otpInput) {
+      debugPrint('verifyOtp: Not in otpInput step, returning');
+      return;
+    }
 
     state = state.copyWith(step: LoginStep.loading);
+    debugPrint('verifyOtp: Set state to loading');
 
     await Future.delayed(const Duration(milliseconds: 500));
 
     if (otp == _generatedOtp) {
+      debugPrint('verifyOtp: OTP matches!');
       try {
+        debugPrint('verifyOtp: Calling signInAnonymously...');
         await FirebaseAuth.instance.signInAnonymously();
-        state = LoginState(step: LoginStep.success, email: state.email);
+        debugPrint('verifyOtp: signInAnonymously SUCCESS');
+        // Go to driver type selection instead of success
+        state = LoginState(step: LoginStep.selectDriverType, email: state.email);
+        debugPrint('verifyOtp: Set state to selectDriverType');
       } catch (e) {
+        debugPrint('verifyOtp: signInAnonymously FAILED: $e');
         state = LoginState(
             step: LoginStep.otpInput,
             email: state.email,
             error: 'Failed to sign in: $e');
       }
     } else {
+      debugPrint('verifyOtp: OTP does not match');
       state = LoginState(
           step: LoginStep.otpInput, email: state.email, error: 'Invalid OTP');
     }
@@ -94,11 +138,17 @@ class AuthNotifier extends StateNotifier<LoginState> {
       );
 
       await FirebaseAuth.instance.signInWithCredential(credential);
-      state = LoginState(step: LoginStep.success, email: googleUser.email);
+      // Go to driver type selection instead of success
+      state = LoginState(step: LoginStep.selectDriverType, email: googleUser.email);
     } catch (e) {
       state = LoginState(
           step: LoginStep.emailInput, error: 'Google Sign-In failed: $e');
     }
+  }
+
+  /// Set the driver type after authentication
+  void setDriverType(DriverType type) {
+    state = state.copyWith(step: LoginStep.success, driverType: type);
   }
 
   Future<void> signOut() async {

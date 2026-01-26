@@ -1,3 +1,4 @@
+
 pluginManagement {
     val flutterSdkPath =
         run {
@@ -16,6 +17,8 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+rootProject.name = "android_student"
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"

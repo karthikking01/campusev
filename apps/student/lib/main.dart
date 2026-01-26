@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
-import 'presentation/screens/booking_screen.dart';
+import 'presentation/screens/ride_tracking_screen.dart';
 import 'presentation/screens/login_screen.dart';
 import 'services/auth_service.dart';
 
@@ -31,7 +31,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/',
-        builder: (context, state) => const BookingScreen(),
+        builder: (context, state) => const RideTrackingScreen(),
       ),
     ],
     redirect: (context, state) {

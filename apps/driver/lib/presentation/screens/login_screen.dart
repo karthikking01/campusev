@@ -71,97 +71,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   const SizedBox(height: 40),
 
-                  // 3. Google Sign In Button
-                  if (loginState.step == LoginStep.emailInput ||
-                      loginState.step == LoginStep.loading ||
-                      loginState.step == LoginStep.error)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56, // Taller button
-                      child: ElevatedButton(
-                        onPressed: loginState.step == LoginStep.loading
-                            ? null
-                            : () => ref
-                                .read(authProvider.notifier)
-                                .signInWithGoogle(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black87,
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                            side: BorderSide(color: Colors.grey.shade300),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            /* 
-                           * Since we don't have the Google asset, we'll use a colorful icon 
-                           * or text proxy. In production, use SvgPicture.asset('assets/google.svg')
-                           */
-                            RichText(
-                              text: const TextSpan(
-                                style: TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.bold,
-                                    fontFamily: 'Arial' // Generic safe font
-                                    ),
-                                children: [
-                                  TextSpan(
-                                      text: 'G',
-                                      style: TextStyle(color: Colors.blue)),
-                                  TextSpan(
-                                      text: 'o',
-                                      style: TextStyle(color: Colors.red)),
-                                  TextSpan(
-                                      text: 'o',
-                                      style: TextStyle(color: Colors.yellow)),
-                                  TextSpan(
-                                      text: 'g',
-                                      style: TextStyle(color: Colors.blue)),
-                                  TextSpan(
-                                      text: 'l',
-                                      style: TextStyle(color: Colors.green)),
-                                  TextSpan(
-                                      text: 'e',
-                                      style: TextStyle(color: Colors.red)),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Google',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  // Google Sign In Button - TEMPORARILY DISABLED due to PigeonUserDetails compatibility issue
+                  // TODO: Re-enable once google_sign_in package is updated
+                  // if (loginState.step == LoginStep.emailInput ||
+                  //     loginState.step == LoginStep.loading ||
+                  //     loginState.step == LoginStep.error)
+                  //   SizedBox(
+                  //     width: double.infinity,
+                  //     height: 56,
+                  //     child: ElevatedButton(
+                  //       onPressed: loginState.step == LoginStep.loading
+                  //           ? null
+                  //           : () => ref
+                  //               .read(authProvider.notifier)
+                  //               .signInWithGoogle(),
+                  //       ...
+                  //     ),
+                  //   ),
 
-                  const SizedBox(height: 30),
+                  // const SizedBox(height: 30),
+                  // "Or" Divider - hidden since Google Sign-In is disabled
 
-                  // 4. "Or" Divider
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: Colors.grey[300])),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          'OR',
-                          style:
-                              TextStyle(color: Colors.grey[500], fontSize: 12),
-                        ),
-                      ),
-                      Expanded(child: Divider(color: Colors.grey[300])),
-                    ],
-                  ),
-
-                  const SizedBox(height: 30),
 
                   // 5. Existing Email Login Logic
                   if (loginState.error != null) ...[
@@ -282,6 +212,116 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         _otpController.clear();
                       },
                       child: const Text('Change Email'),
+                    ),
+                  ],
+
+                  // Driver Type Selection
+                  if (loginState.step == LoginStep.selectDriverType) ...[
+                    Text(
+                      'Select Driver Type',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Logged in as ${loginState.email}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.grey[600],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 32),
+                    
+                    // EV Driver Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 80,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          ref.read(authProvider.notifier).setDriverType(DriverType.ev);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue.shade50,
+                          foregroundColor: Colors.blue.shade700,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: Colors.blue.shade200),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.electric_car, size: 36, color: Colors.blue.shade700),
+                            const SizedBox(width: 16),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('EV Driver',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.blue.shade700)),
+                                Text('Regular campus rides',
+                                    style: TextStyle(
+                                        fontSize: 12, color: Colors.blue.shade600)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    
+                    const SizedBox(height: 16),
+                    
+                    // Ambulance Driver Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 80,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          ref.read(authProvider.notifier).setDriverType(DriverType.ambulance);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade50,
+                          foregroundColor: Colors.red.shade700,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: Colors.red.shade200),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.local_hospital, size: 36, color: Colors.red.shade700),
+                            const SizedBox(width: 16),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Ambulance Driver',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red.shade700)),
+                                Text('Medical emergencies only',
+                                    style: TextStyle(
+                                        fontSize: 12, color: Colors.red.shade600)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: () {
+                        ref.read(authProvider.notifier).signOut();
+                      },
+                      child: const Text('Sign out'),
                     ),
                   ],
 

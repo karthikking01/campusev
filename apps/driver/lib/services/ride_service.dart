@@ -5,13 +5,17 @@ import 'package:shared_models/shared_models.dart';
 class RideService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Stream<List<RideRequest>> getRideRequests() {
+  /// Get ride requests filtered by driver type
+  /// - EV drivers: isMedical = false (regular rides)
+  /// - Ambulance drivers: isMedical = true (medical emergencies)
+  Stream<List<RideRequest>> getRideRequestsForDriverType({required bool isMedical}) {
     return _firestore
         .collection('ride_requests')
         .where('status', isEqualTo: 'pending')
+        .where('isMedical', isEqualTo: isMedical)
         .snapshots()
         .map((snapshot) {
-      print('DRIVER STREAM: Found ${snapshot.docs.length} documents');
+      print('DRIVER STREAM: Found ${snapshot.docs.length} ${isMedical ? "medical" : "regular"} requests');
       return snapshot.docs.map((doc) {
         final data = doc.data();
         return RideRequest.fromMap(data, doc.id);
@@ -29,13 +33,106 @@ class RideService {
       throw e;
     }
   }
+
+  Future<void> acceptRide(String id) async {
+    await updateRequestStatus(id, 'accepted');
+  }
+
+  Future<void> rejectRide(String id) async {
+    // Get the ride to retrieve studentId for penalty
+    final rideDoc = await _firestore.collection('ride_requests').doc(id).get();
+    if (rideDoc.exists) {
+      final studentId = rideDoc.data()!['studentId'] as String;
+      // Penalize student -2 for rejected ride (may indicate poor request quality)
+      await _updateTrustScore(studentId, -2);
+    }
+    await updateRequestStatus(id, 'rejected');
+  }
+
+  Future<void> completeRide(String id) async {
+    try {
+      // Get the ride to retrieve studentId
+      final rideDoc = await _firestore.collection('ride_requests').doc(id).get();
+      if (!rideDoc.exists) throw Exception('Ride not found');
+      
+      final studentId = rideDoc.data()!['studentId'] as String;
+      
+      // Update ride status to completed
+      await _firestore.collection('ride_requests').doc(id).update({
+        'status': 'completed',
+      });
+      
+      // Reward student +5 for completed ride
+      await _updateTrustScore(studentId, 5);
+    } catch (e) {
+      print('Error completing ride: $e');
+      rethrow;
+    }
+  }
+
+  /// Updates a student's trust score with the given delta.
+  /// Trust Score Algorithm:
+  /// - Capped at 0 (min) to 100 (max)
+  /// - +5 for completed rides (rewards reliability)
+  /// - -2 for rejected rides (may indicate poor request quality)
+  /// - -3 for student cancellations (discourages frivolous bookings)
+  Future<void> _updateTrustScore(String studentId, int delta) async {
+    final userDoc = _firestore.collection('users').doc(studentId);
+    final userSnapshot = await userDoc.get();
+    
+    int currentScore = 50; // Default starting score for new users
+    if (userSnapshot.exists) {
+      currentScore = (userSnapshot.data()?['trustScore'] ?? 50) as int;
+    }
+    
+    // Calculate new score with bounds
+    int newScore = (currentScore + delta).clamp(0, 100);
+    
+    if (userSnapshot.exists) {
+      await userDoc.update({'trustScore': newScore});
+    } else {
+      await userDoc.set({'trustScore': newScore, 'email': studentId});
+    }
+  }
+
+  /// Public method for student cancellations (called from student app)
+  Future<void> cancelRideByStudent(String id) async {
+    final rideDoc = await _firestore.collection('ride_requests').doc(id).get();
+    if (rideDoc.exists) {
+      final studentId = rideDoc.data()!['studentId'] as String;
+      // Penalize student -3 for cancellation
+      await _updateTrustScore(studentId, -3);
+    }
+    await updateRequestStatus(id, 'cancelled_by_student');
+  }
+
+  Stream<List<RideRequest>> getActiveRides() {
+    return _firestore
+        .collection('ride_requests')
+        .where('status', isEqualTo: 'accepted')
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
+        return RideRequest.fromMap(data, doc.id);
+      }).toList();
+    });
+  }
 }
 
 final rideServiceProvider = Provider<RideService>((ref) {
   return RideService();
 });
 
-final rideRequestsStreamProvider = StreamProvider<List<RideRequest>>((ref) {
+/// Stream provider that filters ride requests by driver type
+/// - Pass `true` for ambulance drivers (medical emergencies)
+/// - Pass `false` for EV drivers (regular rides)
+final rideRequestsStreamProvider = StreamProvider.family<List<RideRequest>, bool>((ref, isMedical) {
   final service = ref.watch(rideServiceProvider);
-  return service.getRideRequests();
+  return service.getRideRequestsForDriverType(isMedical: isMedical);
+});
+
+final activeRidesStreamProvider = StreamProvider<List<RideRequest>>((ref) {
+  final service = ref.watch(rideServiceProvider);
+  return service.getActiveRides();
 });
