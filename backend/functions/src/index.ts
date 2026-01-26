@@ -92,3 +92,23 @@ export const poolRides = functions.https.onCall(async (data, context) => {
 
     return { success: true, message: "Pooling logic executed" };
 });
+
+// 4. User Creation Trigger
+export const createUserProfile = functions.auth.user().onCreate(async (user) => {
+    const { uid, email, displayName } = user;
+
+    const userRef = db.collection('users').doc(uid);
+
+    try {
+        await userRef.set({
+            email,
+            name: displayName || 'New Student',
+            trustScore: 100, // Default trust score
+            medicalRidesThisWeek: 0,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        console.log(`Created user profile for ${uid}`);
+    } catch (error) {
+        console.error(`Error creating user profile for ${uid}:`, error);
+    }
+});

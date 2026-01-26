@@ -1,28 +1,38 @@
 import React, { useState, useEffect } from 'react';
+import MapComponent from './MapComponent';
 
-// Mock Data
-const mockUsers = [
-    { uid: '1', name: 'Student A', email: 'a@university.edu', trustScore: 40, medicalRidesThisWeek: 5 },
-    { uid: '2', name: 'Student B', email: 'b@university.edu', trustScore: 100, medicalRidesThisWeek: 1 },
-    { uid: '3', name: 'Student C', email: 'c@university.edu', trustScore: 80, medicalRidesThisWeek: 4 },
-];
+import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { db } from './firebase';
 
 function AdminDashboard() {
-    const [users, setUsers] = useState(mockUsers);
+    const [users, setUsers] = useState([]);
+
+    useEffect(() => {
+        const unsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
+            const usersData = snapshot.docs.map(doc => ({
+                uid: doc.id,
+                ...doc.data()
+            }));
+            setUsers(usersData);
+        });
+
+        return () => unsubscribe();
+    }, []);
 
     // Logic: High Frequency > 3 medical rides/week
-    const highFreqUsers = users.filter(u => u.medicalRidesThisWeek > 3);
+    const highFreqUsers = users.filter(u => (u.medicalRidesThisWeek || 0) > 3);
 
-    const handleRestoreTrust = (uid) => {
-        // In real app: Call Cloud Function or Update Firestore
-        const updatedUsers = users.map(u => {
-            if (u.uid === uid) {
-                return { ...u, trustScore: 100 };
-            }
-            return u;
-        });
-        setUsers(updatedUsers);
-        alert(`Trust Score for user ${uid} restored to 100.`);
+    const handleRestoreTrust = async (uid) => {
+        try {
+            const userRef = doc(db, 'users', uid);
+            await updateDoc(userRef, {
+                trustScore: 100
+            });
+            alert(`Trust Score for user ${uid} restored to 100.`);
+        } catch (error) {
+            console.error("Error updating trust score:", error);
+            alert("Failed to restore trust score.");
+        }
     };
 
     return (
@@ -80,7 +90,14 @@ function AdminDashboard() {
                     </table>
                 </div>
             </div>
-        </div>
+
+            {/* Map Management Panel */}
+            <div style={{ marginTop: '20px', border: '1px solid #ccc', padding: '15px', borderRadius: '8px' }}>
+                <h2>Pickup & Drop-off Points</h2>
+                <p>Click on the map to add a stop. Click on a marker to remove it.</p>
+                <MapComponent />
+            </div>
+        </div >
     );
 }
 
