@@ -1,5 +1,6 @@
 # Environment secrets - DO NOT COMMIT!
 .env
+**/node_modules/
 
 # OS generated files
 .DS_Store
