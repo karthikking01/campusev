@@ -2,6 +2,7 @@
 class UserModel {
   final String uid;
   final String email;
+  final String? name; // Added name field
   final String role; // 'student', 'driver', 'admin'
   final int trustScore;
   final List<Map<String, dynamic>> priorityHistory;
@@ -9,6 +10,7 @@ class UserModel {
   UserModel({
     required this.uid,
     required this.email,
+    this.name,
     required this.role,
     this.trustScore = 100,
     this.priorityHistory = const [],
@@ -18,6 +20,7 @@ class UserModel {
     return UserModel(
       uid: id,
       email: map['email'] ?? '',
+      name: map['name'],
       role: map['role'] ?? 'student',
       trustScore: map['trustScore'] ?? 100,
       priorityHistory: List<Map<String, dynamic>>.from(map['priorityHistory'] ?? []),
@@ -28,6 +31,7 @@ class UserModel {
     return {
       'uid': uid,
       'email': email,
+      'name': name,
       'role': role,
       'trustScore': trustScore,
       'priorityHistory': priorityHistory,

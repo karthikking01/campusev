@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/ride_service.dart';
-import '../../core/mock_data.dart';
+import '../../services/stops_service.dart';
 import '../widgets/priority_selector.dart';
 
 /// Map-centric ride tracking screen for students.
@@ -23,20 +23,78 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
   String _priority = 'standard';
   bool _hasLuggage = false;
   String? _activeRideId;
-  final int _userTrustScore = 85;
-
   @override
   Widget build(BuildContext context) {
-    return LiveTrackingMapScreen(
-      title: 'CampusEV Student',
-      onLogout: () => ref.read(authProvider.notifier).signOut(),
-      isDriver: false, // Student app checks student location
-      collapsedContentBuilder: (data) => _buildCollapsedContent(data),
-      expandedContentBuilder: (data) => _buildExpandedContent(),
+    final userAsync = ref.watch(userStreamProvider);
+    final int trustScore = userAsync.value?.trustScore ?? 50;
+
+    return StreamBuilder<List<Stop>>(
+      stream: ref.watch(stopsServiceProvider).getStops(),
+      builder: (context, snapshot) {
+        final stops = snapshot.data ?? [];
+        
+        Stream<RideTrackingData?>? locationStream;
+        if (_activeRideId != null) {
+          locationStream = ref.watch(rideTrackingProvider(_activeRideId!).stream);
+        }
+
+        return LiveTrackingMapScreen(
+          title: 'CampusEV Student',
+          onLogout: () => ref.read(authProvider.notifier).signOut(),
+          isDriver: false,
+          
+          locationStream: locationStream ?? Stream.value(null),
+
+          // Map Pins & Interactivity
+          stops: stops,
+          selectedPickup: _getStopByName(stops, _pickup),
+          selectedDrop: _getStopByName(stops, _drop),
+          onStopSelected: _handleStopSelection,
+
+          collapsedContentBuilder: (data) => _buildCollapsedContent(data),
+          expandedContentBuilder: (data) => _buildExpandedContent(stops, trustScore),
+        );
+      }
     );
   }
 
-  Widget _buildCollapsedContent(MockLocationData? data) {
+  Stop? _getStopByName(List<Stop> stops, String? name) {
+    if (name == null) return null;
+    try {
+      return stops.firstWhere((s) => s.name == name);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _handleStopSelection(Stop stop) {
+    setState(() {
+      if (_pickup == null) {
+        // 1. Select Pickup
+        _pickup = stop.name;
+        // Prevent same drop
+        if (_drop == stop.name) _drop = null;
+      } else if (_drop == null) {
+        // 2. Select Drop
+        // Avoid same location
+        if (_pickup != stop.name) {
+          _drop = stop.name;
+        } else {
+             ScaffoldMessenger.of(context).showSnackBar(
+               const SnackBar(content: Text('Pickup and Drop cannot be same')),
+             );
+        }
+      } else {
+        // 3. Restart Selection (Set new Pickup)
+        _pickup = stop.name;
+        _drop = null;
+      }
+    });
+
+    // Provide haptic feedback or visual cue? (State change will update markers)
+  }
+
+  Widget _buildCollapsedContent(RideTrackingData? data) {
     // If there's an active ride, show ride status in collapsed view
     if (_activeRideId != null) {
       return StreamBuilder<RideRequest>(
@@ -86,7 +144,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
     );
   }
 
-  Widget _buildRideStatusCollapsed(RideRequest ride, MockLocationData? data) {
+  Widget _buildRideStatusCollapsed(RideRequest ride, RideTrackingData? data) {
     IconData icon;
     Color color;
     String title;
@@ -103,7 +161,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
         icon = Icons.directions_car;
         color = Colors.green;
         title = 'Driver on the way';
-        subtitle = data != null ? '${data.eta.inMinutes} min away' : 'Arriving soon';
+        subtitle = (data != null && data.eta != null) ? '${data.eta!.inMinutes} min away' : 'Arriving soon';
         break;
       case 'completed':
         icon = Icons.check_circle;
@@ -152,7 +210,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
     );
   }
 
-  Widget _buildExpandedContent() {
+  Widget _buildExpandedContent(List<Stop> stops, int trustScore) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -165,7 +223,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
               children: [
                 const Icon(Icons.verified_user, color: Colors.blue),
                 const SizedBox(width: 8),
-                Text('Trust Score: $_userTrustScore', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Trust Score: $trustScore', style: const TextStyle(fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -176,14 +234,22 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
         if (_activeRideId != null)
           _buildActiveRideSection()
         else
-          _buildBookingForm(),
+          _buildBookingForm(stops, trustScore),
 
         const SizedBox(height: 80), // Bottom padding
       ],
     );
   }
 
-  Widget _buildBookingForm() {
+  Widget _buildBookingForm(List<Stop> stops, int trustScore) {
+    // Determine available stops (already passed)
+    if (stops.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Text('No stops available. Please check back later.'),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -198,7 +264,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
             prefixIcon: Icon(Icons.my_location, color: Colors.green),
           ),
           value: _pickup,
-          items: mockStops.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          items: stops.map((s) => DropdownMenuItem(value: s.name, child: Text(s.name))).toList(),
           onChanged: (val) => setState(() => _pickup = val),
         ),
         const SizedBox(height: 12),
@@ -211,14 +277,14 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
             prefixIcon: Icon(Icons.location_on, color: Colors.red),
           ),
           value: _drop,
-          items: mockStops.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          items: stops.map((s) => DropdownMenuItem(value: s.name, child: Text(s.name))).toList(),
           onChanged: (val) => setState(() => _drop = val),
         ),
         const SizedBox(height: 16),
 
         // Priority Selector
         PrioritySelector(
-          currentTrustScore: _userTrustScore,
+          currentTrustScore: trustScore,
           hasLuggage: _hasLuggage,
           onPriorityChanged: (val) => setState(() => _priority = val),
           onLuggageChanged: (val) => setState(() => _hasLuggage = val),

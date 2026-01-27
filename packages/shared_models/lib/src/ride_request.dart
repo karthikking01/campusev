@@ -9,6 +9,7 @@ class RideRequest {
   final DateTime createdAt;
   final bool isMedical;
   final bool hasLuggage;
+  final String? driverId;
   // Location data
   final double pickupLat;
   final double pickupLng;
@@ -24,6 +25,7 @@ class RideRequest {
     required this.createdAt,
     this.isMedical = false,
     this.hasLuggage = false,
+    this.driverId,
     this.pickupLat = 0.0,
     this.pickupLng = 0.0,
   });
@@ -40,6 +42,7 @@ class RideRequest {
       'createdAt': createdAt.toIso8601String(),
       'isMedical': isMedical,
       'hasLuggage': hasLuggage,
+      'driverId': driverId,
       'pickupLat': pickupLat,
       'pickupLng': pickupLng,
     };
@@ -57,6 +60,7 @@ class RideRequest {
       createdAt: DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
       isMedical: map['isMedical'] ?? false,
       hasLuggage: map['hasLuggage'] ?? false,
+      driverId: map['driverId'],
       pickupLat: (map['pickupLat'] ?? 0.0).toDouble(),
       pickupLng: (map['pickupLng'] ?? 0.0).toDouble(),
     );

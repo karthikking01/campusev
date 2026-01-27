@@ -2,8 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+
 class RideService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   /// Get ride requests filtered by driver type
   /// - EV drivers: isMedical = false (regular rides)
@@ -23,11 +26,38 @@ class RideService {
     });
   }
 
+  Future<void> updateDriverLocation(double lat, double lng) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await _firestore.collection('drivers').doc(user.uid).set({
+        'driverId': user.uid,
+        'email': user.email ?? 'unknown',
+        'lat': lat,
+        'lng': lng,
+        'lastUpdated': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      print('Error updating location: $e');
+    }
+  }
+
   Future<void> updateRequestStatus(String id, String status) async {
     try {
-      await _firestore.collection('ride_requests').doc(id).update({
+      final updateData = {
         'status': status,
-      });
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      
+      if (status == 'accepted') {
+        final user = _auth.currentUser;
+        if (user != null) {
+          updateData['driverId'] = user.uid;
+        }
+      }
+
+      await _firestore.collection('ride_requests').doc(id).update(updateData);
     } catch (e) {
       print('Error updating status: $e');
       throw e;
@@ -60,6 +90,7 @@ class RideService {
       // Update ride status to completed
       await _firestore.collection('ride_requests').doc(id).update({
         'status': 'completed',
+        'updatedAt': FieldValue.serverTimestamp(),
       });
       
       // Reward student +5 for completed ride

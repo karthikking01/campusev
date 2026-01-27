@@ -8,5 +8,27 @@
     "firestore": {
         "rules": "firestore.rules",
         "indexes": "firestore.indexes.json"
+    },
+    "hosting": {
+        "public": "public_deploy",
+        "ignore": [
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**"
+        ],
+        "rewrites": [
+            {
+                "source": "/student/**",
+                "destination": "/student/index.html"
+            },
+            {
+                "source": "/driver/**",
+                "destination": "/driver/index.html"
+            },
+            {
+                "source": "**",
+                "destination": "/index.html"
+            }
+        ]
     }
 }

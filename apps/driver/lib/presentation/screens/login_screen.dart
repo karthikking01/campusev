@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/auth_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -12,11 +13,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _otpController = TextEditingController();
+  final _nameController = TextEditingController();
 
   @override
   void dispose() {
     _emailController.dispose();
     _otpController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
@@ -24,6 +27,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final loginState = ref.watch(authProvider);
     final theme = Theme.of(context);
+    
+    // Listen for state changes
+    ref.listen(authProvider, (previous, next) {
+      if (next.step == LoginStep.otpInput && next.otp != null) {
+        // Autofill OTP for prototyping
+        _otpController.text = next.otp!;
+        
+        // Notify user
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Your OTP is ${next.otp}'),
+            duration: const Duration(seconds: 5),
+            action: SnackBarAction(
+              label: 'COPY',
+              onPressed: () {
+                _otpController.text = next.otp!;
+              },
+            ),
+          ),
+        );
+      }
+    });
 
     // Illustration
     final Widget illustration = Container(
@@ -215,6 +240,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
 
+                  if (loginState.step == LoginStep.nameInput) ...[
+                    Text(
+                      'Welcome! What should we call you?',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _nameController,
+                      decoration: InputDecoration(
+                        labelText: 'Full Name',
+                        hintText: 'John Doe',
+                        filled: true,
+                        fillColor: Colors.grey[50],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        prefixIcon: const Icon(Icons.person_outline),
+                      ),
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: () {
+                          if (_nameController.text.trim().isNotEmpty) {
+                            ref
+                                .read(authProvider.notifier)
+                                .updateName(_nameController.text.trim());
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.indigo,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: loginState.step == LoginStep.loading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Complete Setup'),
+                      ),
+                    ),
+                  ],
+
                   // Driver Type Selection
                   if (loginState.step == LoginStep.selectDriverType) ...[
                     Text(
@@ -358,6 +437,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           TextSpan(text: '.'),
                         ],
                       ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                  
+                  // Admin Panel Link
+                  TextButton.icon(
+                    onPressed: () async {
+                      final url = Uri.parse(Uri.base.origin);
+                      if (await canLaunchUrl(url)) {
+                        await launchUrl(url);
+                      } else {
+                         if (mounted) {
+                           ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Could not launch Admin Panel')),
+                           );
+                         }
+                      }
+                    },
+                    icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+                    label: const Text('Access Admin Panel'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey[600],
                     ),
                   ),
                 ],

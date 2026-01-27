@@ -3,10 +3,11 @@ import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 // State for the Login UI
-enum LoginStep { emailInput, otpInput, loading, selectDriverType, success, error }
+enum LoginStep { emailInput, otpInput, nameInput, loading, selectDriverType, success, error }
 
 // Driver type enum
 enum DriverType { ev, ambulance }
@@ -16,15 +17,17 @@ class LoginState {
   final String? error;
   final String? email;
   final DriverType? driverType;
+  final String? otp;
 
-  LoginState({required this.step, this.error, this.email, this.driverType});
+  LoginState({required this.step, this.error, this.email, this.driverType, this.otp});
 
-  LoginState copyWith({LoginStep? step, String? error, String? email, DriverType? driverType}) {
+  LoginState copyWith({LoginStep? step, String? error, String? email, DriverType? driverType, String? otp}) {
     return LoginState(
       step: step ?? this.step,
       error: error,
       email: email ?? this.email,
       driverType: driverType ?? this.driverType,
+      otp: otp ?? this.otp,
     );
   }
 }
@@ -79,7 +82,9 @@ class AuthNotifier extends StateNotifier<LoginState> {
     debugPrint('          Your OTP is: $_generatedOtp');
     debugPrint('==========================================');
 
-    state = LoginState(step: LoginStep.otpInput, email: email);
+    debugPrint('==========================================');
+
+    state = LoginState(step: LoginStep.otpInput, email: email, otp: _generatedOtp);
   }
 
   Future<void> verifyOtp(String otp) async {
@@ -103,9 +108,17 @@ class AuthNotifier extends StateNotifier<LoginState> {
         debugPrint('verifyOtp: Calling signInAnonymously...');
         await FirebaseAuth.instance.signInAnonymously();
         debugPrint('verifyOtp: signInAnonymously SUCCESS');
-        // Go to driver type selection instead of success
-        state = LoginState(step: LoginStep.selectDriverType, email: state.email);
-        debugPrint('verifyOtp: Set state to selectDriverType');
+        
+        // Check if name exists
+        final userDoc = await FirebaseFirestore.instance.collection('users').doc(state.email).get();
+        if (userDoc.exists && userDoc.data()!.containsKey('name') && userDoc.data()!['name'] != null && userDoc.data()!['name'].toString().isNotEmpty) {
+           // Go to driver type selection instead of success
+           state = LoginState(step: LoginStep.selectDriverType, email: state.email);
+           debugPrint('verifyOtp: Set state to selectDriverType');
+        } else {
+           state = LoginState(step: LoginStep.nameInput, email: state.email);
+           debugPrint('verifyOtp: Set state to nameInput');
+        }
       } catch (e) {
         debugPrint('verifyOtp: signInAnonymously FAILED: $e');
         state = LoginState(
@@ -117,6 +130,26 @@ class AuthNotifier extends StateNotifier<LoginState> {
       debugPrint('verifyOtp: OTP does not match');
       state = LoginState(
           step: LoginStep.otpInput, email: state.email, error: 'Invalid OTP');
+    }
+  }
+
+  Future<void> updateName(String name) async {
+    state = state.copyWith(step: LoginStep.loading);
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(state.email).set({
+        'name': name,
+        'email': state.email,
+        'role': 'driver',
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      
+      state = LoginState(step: LoginStep.selectDriverType, email: state.email);
+    } catch (e) {
+      state = LoginState(
+        step: LoginStep.nameInput,
+        email: state.email,
+        error: 'Failed to update name: $e',
+      );
     }
   }
 

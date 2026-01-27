@@ -1,0 +1,94 @@
+Compiling lib/main.dart for the Web...                          
+Wasm dry run succeeded. Consider building and testing your application with the `--wasm` flag. See docs for more info: https://docs.flutter.dev/platform-integration/web/wasm
+Use --no-wasm-dry-run to disable these warnings.
+Target dart2js failed: ProcessException: Process exited abnormally with exit code 1:
+lib/presentation/screens/ride_tracking_screen.dart:38:76:
+Error: The getter 'stream' isn't defined for the type 'AsyncValue<RideTrackingData?>'.
+ - 'AsyncValue' is from 'package:riverpod/src/common.dart' ('../../../../../../.pub-cache/hosted/pub.dev/riverpod-2.6.1/lib/src/common.dart').
+ - 'RideTrackingData' is from 'package:shared_models/src/live_tracking_widgets.dart' ('../../packages/shared_models/lib/src/live_tracking_widgets.dart').
+          locationStream = ref.watch(rideTrackingProvider(_activeRideId!)).stream;
+                                                                           ^^^^^^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:393:56:
+Error: The argument type 'LatLng?' can't be assigned to the parameter type 'LatLng'.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+      final distance = _calculateDistance(_nitjCenter, locationToCheck);
+                                                       ^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:519:26:
+Error: The argument type 'LatLng?' can't be assigned to the parameter type 'LatLng'.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+          position: data.studentLocation,
+                         ^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:543:18:
+Error: A value of type 'LatLng?' can't be assigned to a variable of type 'LatLng'.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+            data.studentLocation, // Or destination?
+                 ^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:544:18:
+Error: A value of type 'LatLng?' can't be assigned to a variable of type 'LatLng'.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+            data.destinationLocation,
+                 ^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:635:65:
+Error: Property 'latitude' cannot be accessed on 'LatLng?' because it is potentially null.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+                              _currentData!.destinationLocation.latitude),
+                                                                ^^^^^^^^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:637:65:
+Error: Property 'longitude' cannot be accessed on 'LatLng?' because it is potentially null.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+                              _currentData!.destinationLocation.longitude),
+                                                                ^^^^^^^^^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:641:65:
+Error: Property 'latitude' cannot be accessed on 'LatLng?' because it is potentially null.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+                              _currentData!.destinationLocation.latitude),
+                                                                ^^^^^^^^
+../../packages/shared_models/lib/src/live_tracking_widgets.dart:643:65:
+Error: Property 'longitude' cannot be accessed on 'LatLng?' because it is potentially null.
+ - 'LatLng' is from 'package:google_maps_flutter_platform_interface/src/types/location.dart' ('../../../../../../.pub-cache/hosted/pub.dev/google_maps_flutter_platform_interface-2.14.1/lib/src/types/location.dart').
+                              _currentData!.destinationLocation.longitude),
+                                                                ^^^^^^^^^
+Error: Compilation failed.
+  Command: /home/karthik-kanithi/snap/flutter/common/flutter/bin/cache/dart-sdk/bin/dart compile js --platform-binaries=/home/karthik-kanithi/snap/flutter/common/flutter/bin/cache/flutter_web_sdk/kernel --invoker=flutter_tool -Ddart.vm.product=true -DFLUTTER_VERSION=3.38.7 -DFLUTTER_CHANNEL=stable -DFLUTTER_GIT_URL=https://github.com/flutter/flutter.git -DFLUTTER_FRAMEWORK_REVISION=3b62efc2a3 -DFLUTTER_ENGINE_REVISION=78fc3012e4 -DFLUTTER_DART_VERSION=3.10.7 -DFLUTTER_WEB_USE_SKIA=true -DFLUTTER_WEB_USE_SKWASM=false -DFLUTTER_WEB_CANVASKIT_URL=https://www.gstatic.com/flutter-canvaskit/78fc3012e45889657f72359b005af7beac47ba3d/ --native-null-assertions --no-source-maps -O4 --minify -o /home/karthik-kanithi/.gemini/antigravity/scratch/campusev/apps/student/.dart_tool/flutter_build/f6501d39b349a200d7c88cae709b7d44/app.dill --packages=/home/karthik-kanithi/.gemini/antigravity/scratch/campusev/apps/student/.dart_tool/package_config.json --cfe-only /home/karthik-kanithi/.gemini/antigravity/scratch/campusev/apps/student/.dart_tool/flutter_build/f6501d39b349a200d7c88cae709b7d44/main.dart
+#0      RunResult.throwException (package:flutter_tools/src/base/process.dart:153:5)
+#1      _DefaultProcessUtils.run (package:flutter_tools/src/base/process.dart:379:19)
+<asynchronous suspension>
+#2      Dart2JSTarget.build (package:flutter_tools/src/build_system/targets/web.dart:207:5)
+<asynchronous suspension>
+#3      _BuildInstance._invokeInternal (package:flutter_tools/src/build_system/build_system.dart:895:9)
+<asynchronous suspension>
+#4      Future.wait.<anonymous closure> (dart:async/future.dart:546:21)
+<asynchronous suspension>
+#5      _BuildInstance.invokeTarget (package:flutter_tools/src/build_system/build_system.dart:833:32)
+<asynchronous suspension>
+#6      Future.wait.<anonymous closure> (dart:async/future.dart:546:21)
+<asynchronous suspension>
+#7      _BuildInstance.invokeTarget (package:flutter_tools/src/build_system/build_system.dart:833:32)
+<asynchronous suspension>
+#8      FlutterBuildSystem.build (package:flutter_tools/src/build_system/build_system.dart:653:16)
+<asynchronous suspension>
+#9      WebBuilder.buildWeb (package:flutter_tools/src/web/compile.dart:94:34)
+<asynchronous suspension>
+#10     BuildWebCommand.runCommand (package:flutter_tools/src/commands/build_web.dart:296:5)
+<asynchronous suspension>
+#11     FlutterCommand.run.<anonymous closure> (package:flutter_tools/src/runner/flutter_command.dart:1559:27)
+<asynchronous suspension>
+#12     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#13     CommandRunner.runCommand (package:args/command_runner.dart:212:13)
+<asynchronous suspension>
+#14     FlutterCommandRunner.runCommand.<anonymous closure> (package:flutter_tools/src/runner/flutter_command_runner.dart:487:9)
+<asynchronous suspension>
+#15     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#16     FlutterCommandRunner.runCommand (package:flutter_tools/src/runner/flutter_command_runner.dart:422:5)
+<asynchronous suspension>
+#17     run.<anonymous closure>.<anonymous closure> (package:flutter_tools/runner.dart:104:11)
+<asynchronous suspension>
+#18     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#19     main (package:flutter_tools/executable.dart:103:3)
+<asynchronous suspension>
+
+Compiling lib/main.dart for the Web...                             31.5s
+Error: Failed to compile application for the Web.

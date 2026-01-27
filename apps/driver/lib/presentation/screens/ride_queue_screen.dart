@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
 import '../../services/auth_service.dart';
+import 'dart:async';
+import 'package:geolocator/geolocator.dart';
 import '../../services/ride_service.dart';
 
 class RideQueueScreen extends ConsumerStatefulWidget {
@@ -12,9 +14,54 @@ class RideQueueScreen extends ConsumerStatefulWidget {
 }
 
 class _RideQueueScreenState extends ConsumerState<RideQueueScreen> {
-  // Mock Driver Location (Keep mock for demo validation)
-  final double _driverLat = 12.9716;
-  final double _driverLng = 77.5946;
+  StreamSubscription<Position>? _positionStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _startLocationTracking();
+  }
+
+  Future<void> _startLocationTracking() async {
+    bool serviceEnabled;
+    LocationPermission permission;
+
+    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      return;
+    }
+
+    permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        return;
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      return;
+    }
+
+    // Start listening
+    _positionStream = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      ),
+    ).listen((Position position) {
+      ref.read(rideServiceProvider).updateDriverLocation(
+            position.latitude,
+            position.longitude,
+          );
+    });
+  }
+
+  @override
+  void dispose() {
+    _positionStream?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

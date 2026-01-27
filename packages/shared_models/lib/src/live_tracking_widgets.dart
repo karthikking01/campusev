@@ -1,76 +1,26 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'theme_provider.dart';
+import 'stop.dart';
 
-/// Mock location data for testing UI responsiveness
-class MockLocationData {
+/// Data class for live ride tracking
+class RideTrackingData {
   final LatLng driverLocation;
-  final LatLng studentLocation;
-  final LatLng destinationLocation;
-  final Duration eta;
+  final LatLng? studentLocation;
+  final LatLng? destinationLocation;
+  final Duration? eta;
   final String status;
 
-  const MockLocationData({
+  const RideTrackingData({
     required this.driverLocation,
-    required this.studentLocation,
-    required this.destinationLocation,
-    required this.eta,
+    this.studentLocation,
+    this.destinationLocation,
+    this.eta,
     required this.status,
   });
-}
-
-/// Provides a mock location stream for testing
-class MockLocationService {
-  static Stream<MockLocationData> getMockLocationStream() async* {
-    // NITJ Campus coordinates
-    const studentLocation = LatLng(31.3966, 75.5351);
-    const destinationLocation = LatLng(31.3926, 75.5401);
-    
-    // Start driver position
-    double driverLat = 31.4016;
-    double driverLng = 75.5301;
-    
-    int step = 0;
-    while (true) {
-      await Future.delayed(const Duration(seconds: 2));
-      
-      // Move driver towards student
-      driverLat -= 0.001;
-      driverLng += 0.001;
-      
-      // Calculate remaining distance (simplified)
-      final distance = math.sqrt(
-        math.pow(driverLat - studentLocation.latitude, 2) +
-        math.pow(driverLng - studentLocation.longitude, 2)
-      );
-      
-      final etaMinutes = (distance * 1000).toInt(); // Rough ETA calculation
-      
-      String status;
-      if (step < 5) {
-        status = 'Driver is on the way';
-      } else if (step < 10) {
-        status = 'Driver is nearby';
-      } else {
-        status = 'Driver has arrived';
-        // Reset for demo loop
-        driverLat = 31.4016;
-        driverLng = 75.5301;
-        step = -1;
-      }
-      
-      yield MockLocationData(
-        driverLocation: LatLng(driverLat, driverLng),
-        studentLocation: studentLocation,
-        destinationLocation: destinationLocation,
-        eta: Duration(minutes: etaMinutes),
-        status: status,
-      );
-      
-      step++;
-    }
-  }
 }
 
 /// A collapsible bottom sheet for live ride tracking.
@@ -359,7 +309,7 @@ class RideStatusFooter extends StatelessWidget {
 /// A full-screen map view with bottom sheet overlay
 class LiveTrackingMapScreen extends StatefulWidget {
   /// Stream of location data for live updates
-  final Stream<MockLocationData>? locationStream;
+  final Stream<RideTrackingData?> locationStream;
   
   /// Initial camera position
   final LatLng initialPosition;
@@ -368,21 +318,30 @@ class LiveTrackingMapScreen extends StatefulWidget {
   final double initialZoom;
   
   /// Content for collapsed bottom sheet state
-  final Widget Function(MockLocationData? data) collapsedContentBuilder;
+  final Widget Function(RideTrackingData? data) collapsedContentBuilder;
   
   /// Content for expanded bottom sheet state
-  final Widget Function(MockLocationData? data) expandedContentBuilder;
+  final Widget Function(RideTrackingData? data) expandedContentBuilder;
   
   /// Google Maps API Key (required for production)
   final String? googleMapsApiKey;
 
   final String title;
   final VoidCallback? onLogout;
-  final bool isDriver; // New parameter to determine whose location to check
+  final bool isDriver; 
+
+  // New parameters for interactive stops
+  final List<Stop> stops;
+  final Function(Stop)? onStopSelected;
+  final Stop? selectedPickup;
+  final Stop? selectedDrop;
+  
+  // Heatmap Data (Stop Name -> Count)
+  final Map<String, int>? heatmapData;
 
   const LiveTrackingMapScreen({
     super.key,
-    this.locationStream,
+    required this.locationStream,
     this.initialPosition = const LatLng(31.3966, 75.5351), // NITJ default
     this.initialZoom = 15.0,
     required this.collapsedContentBuilder,
@@ -391,6 +350,11 @@ class LiveTrackingMapScreen extends StatefulWidget {
     this.title = 'CampusEV',
     this.onLogout,
     this.isDriver = false, 
+    this.stops = const [],
+    this.onStopSelected,
+    this.selectedPickup,
+    this.selectedDrop,
+    this.heatmapData,
   });
 
   @override
@@ -399,10 +363,11 @@ class LiveTrackingMapScreen extends StatefulWidget {
 
 class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
   GoogleMapController? _mapController;
-  MockLocationData? _currentData;
-  StreamSubscription<MockLocationData>? _locationSubscription;
+  RideTrackingData? _currentData;
+  StreamSubscription<RideTrackingData?>? _locationSubscription;
   Set<Marker> _markers = {};
   Set<Polyline> _polylines = {};
+  Set<Circle> _circles = {};
   bool _isOutsidePremises = false;
 
   // NITJ Campus Center (Approximation)
@@ -416,33 +381,56 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
   }
   
   void _startLocationUpdates() {
-    final stream = widget.locationStream ?? MockLocationService.getMockLocationStream();
-    _locationSubscription = stream.listen((data) {
+    _locationSubscription = widget.locationStream.listen((data) {
       if (!mounted) return;
+      if (data == null) {
+        // If data is null, maybe we should clear things?
+        // setState(() => _currentData = null);
+        return;
+      }
       
       // Geofencing Check
-      final locationToCheck = widget.isDriver ? data.driverLocation : data.studentLocation;
+      final locationToCheck = widget.isDriver ? data.driverLocation : (data.studentLocation ?? data.driverLocation);
       final distance = _calculateDistance(_nitjCenter, locationToCheck);
       final isOutside = distance > _maxRadiusKm;
 
       setState(() {
         _currentData = data;
         _isOutsidePremises = isOutside;
-        
-        // DISABLED: Live location updates to pins
-        // _updateMarkers(data);
-        // _updatePolyline(data);
       });
       
-      // DISABLED: Auto-animate camera
-      // _mapController?.animateCamera(
-      //   CameraUpdate.newLatLng(data.driverLocation),
-      // );
+      // Update visuals on data change
+      _updateVisuals(data);
     });
   }
 
+  @override
+  void didUpdateWidget(LiveTrackingMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.stops != oldWidget.stops || 
+        widget.selectedPickup != oldWidget.selectedPickup || 
+        widget.selectedDrop != oldWidget.selectedDrop ||
+        widget.heatmapData != oldWidget.heatmapData ||
+        widget.locationStream != oldWidget.locationStream) {
+       
+       if (widget.locationStream != oldWidget.locationStream) {
+         _locationSubscription?.cancel();
+         _startLocationUpdates();
+       }
+       _updateVisuals(_currentData);
+    }
+    
+    // Always update visuals when data changes (handled in listener) but also when props change
+    _updateVisuals(_currentData);
+  }
+
   // Haversine formula to calculate distance in km
-  double _calculateDistance(LatLng p1, LatLng p2) {
+  // Haversine formula to calculate distance in km
+  double _calculateDistance(LatLng p1, LatLng? p2) {
+    if (p2 == null) return 0;
+    if (p1.latitude == 0 && p1.longitude == 0) return 0;
+    if (p2.latitude == 0 && p2.longitude == 0) return 0;
+
     var p = 0.017453292519943295; // Math.PI / 180
     var c = math.cos;
     var a = 0.5 - c((p2.latitude - p1.latitude) * p)/2 + 
@@ -451,42 +439,125 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
     return 12742 * math.asin(math.sqrt(a)); // 2 * R; R = 6371 km
   }
   
-  void _updateMarkers(MockLocationData data) {
-    _markers = {
-      Marker(
-        markerId: const MarkerId('driver'),
-        position: data.driverLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-        infoWindow: const InfoWindow(title: 'Driver'),
-      ),
-      Marker(
-        markerId: const MarkerId('student'),
-        position: data.studentLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-        infoWindow: const InfoWindow(title: 'Pickup'),
-      ),
-      Marker(
-        markerId: const MarkerId('destination'),
-        position: data.destinationLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-        infoWindow: const InfoWindow(title: 'Destination'),
-      ),
-    };
+  void _updateVisuals(RideTrackingData? data) {
+    _updateMarkers(data);
+    _updateHeatmap();
+  }
+
+  void _updateHeatmap() {
+    if (widget.heatmapData == null) {
+      setState(() => _circles = {});
+      return;
+    }
+
+    Set<Circle> newCircles = {};
+    for (var stop in widget.stops) {
+      final count = widget.heatmapData![stop.name] ?? 0;
+      if (count > 0) {
+        Color color;
+        if (count < 3) color = Colors.yellow.withOpacity(0.5);
+        else if (count < 6) color = Colors.orange.withOpacity(0.5);
+        else color = Colors.red.withOpacity(0.5);
+
+        newCircles.add(
+          Circle(
+            circleId: CircleId('heat_${stop.id}'),
+            center: LatLng(stop.lat, stop.lng),
+            radius: 20 + (count * 5.0), // Base radius 20m + 5m per student
+            fillColor: color,
+            strokeColor: color.withOpacity(0.8),
+            strokeWidth: 1,
+            zIndex: 1,
+          ),
+        );
+      }
+    }
+    setState(() => _circles = newCircles);
+  }
+
+  void _updateMarkers(RideTrackingData? data) {
+    Set<Marker> newMarkers = {};
+
+    // 1. Add Stop Markers
+    for (var stop in widget.stops) {
+      BitmapDescriptor icon;
+      double zIndex = 1.0;
+
+      if (widget.selectedPickup?.id == stop.id) {
+        icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
+        zIndex = 2.0;
+      } else if (widget.selectedDrop?.id == stop.id) {
+        icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
+        zIndex = 2.0;
+      } else {
+        icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet);
+      }
+
+      newMarkers.add(
+        Marker(
+          markerId: MarkerId('stop_${stop.id}'),
+          position: LatLng(stop.lat, stop.lng),
+          icon: icon,
+          infoWindow: InfoWindow(title: stop.name),
+          zIndex: zIndex,
+          onTap: () => widget.onStopSelected?.call(stop),
+        ),
+      );
+    }
+
+    if (data != null) {
+      // 2. Add Driver/Student Markers
+       newMarkers.add(
+        Marker(
+          markerId: const MarkerId('driver'),
+          position: data.driverLocation,
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+          infoWindow: const InfoWindow(title: 'Driver'),
+        ),
+      );
+      
+      if (data.studentLocation != null) {
+        newMarkers.add(
+           Marker(
+            markerId: const MarkerId('student'),
+            position: data.studentLocation!,
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+             // Use Azure for user location to differentiate from pickups
+            infoWindow: const InfoWindow(title: 'You'),
+          ),
+        );
+      }
+    }
+    
+    // We update the state, but we don't want to trigger a rebuild loop if markers are identical.
+    // However, Sets equality check might be expensive or not work as expected with new instances.
+    // We'll rely on setState optimization.
+    setState(() {
+      _markers = newMarkers;
+    });
   }
   
-  void _updatePolyline(MockLocationData data) {
-    _polylines = {
-      Polyline(
-        polylineId: const PolylineId('route'),
-        points: [
-          data.driverLocation,
-          data.studentLocation,
-          data.destinationLocation,
-        ],
-        color: Colors.blue,
-        width: 4,
-      ),
-    };
+  void _updatePolyline(RideTrackingData data) {
+    if (data.studentLocation == null || data.destinationLocation == null) {
+      setState(() => _polylines = {});
+      return;
+    }
+
+    // Basic polyline (straight line) for now
+    setState(() {
+      _polylines = {
+        Polyline(
+          polylineId: const PolylineId('route'),
+          points: [
+            data.driverLocation,
+            data.studentLocation!, // Or destination?
+            data.destinationLocation!,
+          ],
+          color: Colors.blue,
+          width: 4,
+        ),
+      };
+    });
   }
 
   @override
@@ -502,6 +573,19 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          // Theme Toggle
+          Consumer(
+            builder: (context, ref, _) {
+              final mode = ref.watch(themeModeProvider);
+              return IconButton(
+                icon: Icon(mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
+                onPressed: () {
+                  ref.read(themeModeProvider.notifier).state = 
+                      mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                },
+              );
+            },
+          ),
           if (widget.onLogout != null)
             IconButton(
               icon: const Icon(Icons.logout),
@@ -516,12 +600,14 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
             initialCameraPosition: CameraPosition(
               target: widget.initialPosition,
               zoom: widget.initialZoom,
+              tilt: 45.0, // Skewed 3D view
             ),
             onMapCreated: (controller) {
               _mapController = controller;
             },
             markers: _markers,
             polylines: _polylines,
+            circles: _circles,
             myLocationEnabled: true,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
@@ -552,19 +638,20 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
                 FloatingActionButton.small(
                   heroTag: 'zoom_fit',
                   onPressed: () {
-                    if (_currentData != null) {
+                    if (_currentData != null && 
+                        _currentData!.destinationLocation != null) {
                       final bounds = LatLngBounds(
                         southwest: LatLng(
                           math.min(_currentData!.driverLocation.latitude,
-                              _currentData!.destinationLocation.latitude),
+                              _currentData!.destinationLocation!.latitude),
                           math.min(_currentData!.driverLocation.longitude,
-                              _currentData!.destinationLocation.longitude),
+                              _currentData!.destinationLocation!.longitude),
                         ),
                         northeast: LatLng(
                           math.max(_currentData!.driverLocation.latitude,
-                              _currentData!.destinationLocation.latitude),
+                              _currentData!.destinationLocation!.latitude),
                           math.max(_currentData!.driverLocation.longitude,
-                              _currentData!.destinationLocation.longitude),
+                              _currentData!.destinationLocation!.longitude),
                         ),
                       );
                       _mapController?.animateCamera(

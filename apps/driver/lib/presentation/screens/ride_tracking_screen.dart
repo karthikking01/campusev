@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/ride_service.dart';
+import '../../services/stops_service.dart';
+
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class RideTrackingScreen extends ConsumerStatefulWidget {
   const RideTrackingScreen({super.key});
@@ -12,25 +16,67 @@ class RideTrackingScreen extends ConsumerStatefulWidget {
 }
 
 class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
+  Stream<RideTrackingData> _getLocationStream() {
+    return Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      ),
+    ).map((pos) => RideTrackingData(
+          driverLocation: LatLng(pos.latitude, pos.longitude),
+          status: 'Online',
+          eta: null,
+          studentLocation: null,
+          destinationLocation: null,
+        ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final loginState = ref.watch(authProvider);
     final isAmbulance = loginState.driverType == DriverType.ambulance;
 
-    return LiveTrackingMapScreen(
-      title: 'CampusEV Driver',
-      onLogout: () => ref.read(authProvider.notifier).signOut(),
-      isDriver: true, // Driver app checks driver location
-      // We use mock location stream from the widget for now
-      // In production, this would be the real driver location stream
-      collapsedContentBuilder: (data) => _buildCollapsedContent(data, isAmbulance),
-      expandedContentBuilder: (data) => _buildExpandedContent(isAmbulance),
-      // Replace with env var in real app
-      googleMapsApiKey: 'REPLACE_WITH_REAL_KEY',
+    final stopsAsync = ref.watch(stopsStreamProvider);
+    final pendingAsync = ref.watch(rideRequestsStreamProvider(isAmbulance));
+    final activeAsync = ref.watch(activeRidesStreamProvider);
+
+    return stopsAsync.when(
+      data: (stops) {
+        // Calculate Heatmap Data
+        Map<String, int> heatmap = {};
+
+        // 1. Pending Requests (Pickup Demand)
+        if (pendingAsync.hasValue) {
+          for (var req in pendingAsync.value!) {
+            heatmap[req.pickup] = (heatmap[req.pickup] ?? 0) + 1;
+          }
+        }
+
+        // 2. Active Rides (Drop Demand)
+        if (activeAsync.hasValue) {
+          for (var ride in activeAsync.value!) {
+            heatmap[ride.drop] = (heatmap[ride.drop] ?? 0) + 1;
+          }
+        }
+
+        return LiveTrackingMapScreen(
+          title: 'CampusEV Driver',
+          onLogout: () => ref.read(authProvider.notifier).signOut(),
+          isDriver: true,
+          stops: stops,
+          heatmapData: heatmap,
+          locationStream: _getLocationStream(),
+          collapsedContentBuilder: (data) => _buildCollapsedContent(data, isAmbulance),
+          expandedContentBuilder: (data) => _buildExpandedContent(isAmbulance),
+          googleMapsApiKey: 'REPLACE_WITH_REAL_KEY',
+        );
+      },
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (err, stack) => Scaffold(body: Center(child: Text('Error loading stops: $err'))),
     );
   }
 
-  Widget _buildCollapsedContent(MockLocationData? data, bool isAmbulance) {
+  Widget _buildCollapsedContent(RideTrackingData? data, bool isAmbulance) {
     // Show summary status
     final activeRidesAsync = ref.watch(activeRidesStreamProvider);
     final pendingRequestsAsync = ref.watch(rideRequestsStreamProvider(isAmbulance));
