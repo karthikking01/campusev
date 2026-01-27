@@ -29,7 +29,7 @@ export const calculateRidePriority = functions.https.onCall(async (data, context
     let baseScore = 0;
 
     // Modifiers
-    if (priorityType === 'medical') baseScore += 50;
+    if (priorityType === 'medical') baseScore += 0;
     if (priorityType === 'luggage' || hasLuggage) baseScore += 20;
 
     // Trust Score Impact

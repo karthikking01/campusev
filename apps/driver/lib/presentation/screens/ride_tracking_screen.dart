@@ -28,7 +28,18 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
           eta: null,
           studentLocation: null,
           destinationLocation: null,
-        ));
+        )).handleError((e) {
+      print('Location error: $e');
+      // Fallback to NITJ Center if location fails (e.g. permission denied)
+      // This allows the map to still render for testing heatmap
+      return RideTrackingData(
+        driverLocation: const LatLng(31.3966, 75.5351),
+        status: 'Location Error',
+        eta: null,
+        studentLocation: null,
+        destinationLocation: null,
+      );
+    });
   }
 
   @override

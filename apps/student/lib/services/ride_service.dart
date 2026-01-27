@@ -55,6 +55,7 @@ class RideService {
   }
 
   Stream<RideRequest> trackRide(String rideId) {
+    if (rideId.isEmpty) return const Stream.empty();
     return _firestore
         .collection('ride_requests')
         .doc(rideId)
@@ -71,9 +72,18 @@ class RideService {
   }
 
   /// Cancel a ride request by the student.
-  /// Applies a -3 trust score penalty to discourage frivolous bookings.
+  /// Applies a penalty:
+  /// - -10 for standard rides
+  /// - -25 for medical rides (higher penalty for misuse/cancellation)
   Future<void> cancelRide(String rideId, String studentId) async {
     try {
+      // Fetch ride to check type
+      final rideDoc = await _firestore.collection('ride_requests').doc(rideId).get();
+      if (!rideDoc.exists) return; // Or throw
+      
+      final isMedical = rideDoc.data()?['isMedical'] ?? false;
+      final penalty = isMedical ? -25 : -10;
+
       // Update ride status
       await _firestore.collection('ride_requests').doc(rideId).update({
         'status': 'cancelled_by_student',
@@ -81,7 +91,7 @@ class RideService {
       });
       
       // Apply penalty to trust score
-      await _updateTrustScore(studentId, -3);
+      await _updateTrustScore(studentId, penalty);
     } catch (e) {
       throw Exception('Failed to cancel ride: $e');
     }
@@ -89,12 +99,14 @@ class RideService {
 
   /// Updates student's trust score (capped at 0-100)
   Future<void> _updateTrustScore(String studentId, int delta) async {
+    if (studentId.isEmpty) return; // Prevent invalid document path error
+    
     final userDoc = _firestore.collection('users').doc(studentId);
     final userSnapshot = await userDoc.get();
     
-    int currentScore = 50; // Default for new users
+    int currentScore = 100; // Default for new users
     if (userSnapshot.exists) {
-      currentScore = (userSnapshot.data()?['trustScore'] ?? 50) as int;
+      currentScore = (userSnapshot.data()?['trustScore'] ?? 100) as int;
     }
     
     int newScore = (currentScore + delta).clamp(0, 100);

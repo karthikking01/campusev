@@ -86,7 +86,7 @@ class _PrioritySelectorState extends State<PrioritySelector> {
             ),
             RadioListTile<String>(
               title: const Text('Medical / Emergency'),
-              subtitle: const Text('+50 Priority Score'),
+              subtitle: const Text('Standard Priority'),
               value: 'medical',
               groupValue: _selectedPriority,
               onChanged: _handlePriorityChange,

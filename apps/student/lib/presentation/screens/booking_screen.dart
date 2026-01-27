@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/ride_service.dart';
 import '../../services/stops_service.dart';
 import '../widgets/priority_selector.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class BookingScreen extends ConsumerStatefulWidget {
   const BookingScreen({super.key});
@@ -14,8 +15,8 @@ class BookingScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingScreenState extends ConsumerState<BookingScreen> {
-  String? _pickup;
-  String? _drop;
+  String? _pickupId;
+  String? _dropId;
   String _priority = 'standard';
   bool _hasLuggage = false;
   String? _activeRideId;
@@ -29,6 +30,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch user stream to keep data fresh
+    ref.watch(userStreamProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Book a Ride'),
@@ -58,21 +62,21 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       DropdownButtonFormField<String>(
                         decoration: const InputDecoration(
                             labelText: 'Pickup Location', border: OutlineInputBorder()),
-                        value: _pickup,
+                        value: _pickupId,
                         items: stops
-                            .map((s) => DropdownMenuItem(value: s.name, child: Text(s.name)))
+                            .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
                             .toList(),
-                        onChanged: (val) => setState(() => _pickup = val),
+                        onChanged: (val) => setState(() => _pickupId = val),
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
                         decoration: const InputDecoration(
                             labelText: 'Drop Location', border: OutlineInputBorder()),
-                        value: _drop,
+                        value: _dropId,
                         items: stops
-                            .map((s) => DropdownMenuItem(value: s.name, child: Text(s.name)))
+                            .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
                             .toList(),
-                        onChanged: (val) => setState(() => _drop = val),
+                        onChanged: (val) => setState(() => _dropId = val),
                       ),
                       const SizedBox(height: 24),
                       PrioritySelector(
@@ -86,45 +90,62 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                         width: double.infinity,
                         height: 50,
                         child: ElevatedButton(
-                          onPressed: (_pickup == null || _drop == null)
-                              ? null
-                              : () async {
-                                  final userEmail =
-                                      ref.read(authProvider).email ?? 'Guest';
-                                  
-                                  final request = RideRequest(
-                                    id: '', 
-                                    studentId: userEmail,
-                                    studentName: userEmail.split('@')[0], 
-                                    pickup: _pickup!,
-                                    drop: _drop!,
-                                    priorityScore: _priority == 'high' ? 100.0 : 10.0,
-                                    status: 'pending',
-                                    createdAt: DateTime.now(),
-                                    isMedical: _priority == 'medical',
-                                    hasLuggage: _hasLuggage,
-                                  );
+                              onPressed: (_pickupId == null || _dropId == null)
+                                  ? null
+                                  : () async {
+                                      final user = FirebaseAuth.instance.currentUser;
+                                      if (user == null || user.uid.isEmpty) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Please login to book a ride')),
+                                        );
+                                        return;
+                                      }
+                                      final userEmail = user.email ?? 'Guest';
+                                      final userId = userEmail; 
 
-                                  try {
-                                    final id = await ref
-                                        .read(rideServiceProvider)
-                                        .requestRide(request);
-                                    if (mounted) {
-                                      setState(() => _activeRideId = id);
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                            content: Text(
-                                                'Request Sent! Waiting for driver...')),
+                                      // Get real name from Firestore via provider
+                                      final userModelAsync = ref.read(userStreamProvider);
+                                      final String studentName = userModelAsync.value?.name ?? userEmail.split('@')[0];
+                                  
+                                      // Find the selected stop objects
+                                      final pickupStop = stops.firstWhere((s) => s.id == _pickupId);
+                                      final dropStop = stops.firstWhere((s) => s.id == _dropId);
+
+                                      final request = RideRequest(
+                                        id: '', 
+                                        studentId: userId,
+                                        studentName: studentName, 
+                                        pickup: pickupStop.name,
+                                        drop: dropStop.name,
+                                        priorityScore: 5.0,
+                                        status: 'pending',
+                                        createdAt: DateTime.now(),
+                                        isMedical: _priority == 'medical',
+                                        hasLuggage: _hasLuggage,
+                                        pickupLat: pickupStop.lat,
+                                        pickupLng: pickupStop.lng,
                                       );
-                                    }
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Error: $e')),
-                                      );
-                                    }
-                                  }
-                                },
+
+                                      try {
+                                        final id = await ref
+                                            .read(rideServiceProvider)
+                                            .requestRide(request);
+                                        if (mounted) {
+                                          setState(() => _activeRideId = id);
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                                content: Text(
+                                                    'Request Sent! Waiting for driver...')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Error: $e')),
+                                          );
+                                        }
+                                      }
+                                    },
                           child: const Text('FIND RIDE'),
                         ),
                       ),

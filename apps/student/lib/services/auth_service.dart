@@ -175,10 +175,10 @@ final userStreamProvider = StreamProvider<UserModel?>((ref) {
   
   return authState.when(
     data: (user) {
-      if (user == null) return Stream.value(null);
+      if (user == null || user.email == null || user.email!.isEmpty) return Stream.value(null);
       return FirebaseFirestore.instance
           .collection('users')
-          .doc(user.email) // Using email as ID for students as per conventions in this project (or uid if email is not ID)
+          .doc(user.email)
           // Wait, RideService uses email? No, ride service cancelRide uses `_updateTrustScore(studentId)`.
           // `BookingScreen` uses `userEmail.split('@')[0]` as name.
           // RideService implementation: `_firestore.collection('users').doc(studentId)`.

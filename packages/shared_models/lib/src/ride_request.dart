@@ -57,12 +57,25 @@ class RideRequest {
       drop: map['drop'] ?? '',
       priorityScore: (map['priorityScore'] ?? 0).toDouble(),
       status: map['status'] ?? 'pending',
-      createdAt: DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
+      createdAt: _parseDateTime(map['createdAt']),
       isMedical: map['isMedical'] ?? false,
       hasLuggage: map['hasLuggage'] ?? false,
       driverId: map['driverId'],
       pickupLat: (map['pickupLat'] ?? 0.0).toDouble(),
       pickupLng: (map['pickupLng'] ?? 0.0).toDouble(),
     );
+  }
+
+  static DateTime _parseDateTime(dynamic val) {
+    if (val is String) {
+      return DateTime.tryParse(val) ?? DateTime.now();
+    }
+    if (val == null) return DateTime.now();
+    try {
+      // Handle Firestore Timestamp via dynamic invocation
+      return (val as dynamic).toDate();
+    } catch (_) {
+      return DateTime.now();
+    }
   }
 }

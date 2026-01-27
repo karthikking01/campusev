@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/ride_service.dart';
 import '../../services/stops_service.dart';
 import '../widgets/priority_selector.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 /// Map-centric ride tracking screen for students.
 /// Features:
@@ -26,7 +27,7 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(userStreamProvider);
-    final int trustScore = userAsync.value?.trustScore ?? 50;
+    final int trustScore = userAsync.value?.trustScore ?? 100;
 
     return StreamBuilder<List<Stop>>(
       stream: ref.watch(stopsServiceProvider).getStops(),
@@ -306,10 +307,18 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
   }
 
   Future<void> _submitRideRequest() async {
-    final userEmail = ref.read(authProvider).email ?? 'Guest';
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.uid.isEmpty) {
+       ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to book a ride')),
+      );
+      return;
+    }
+    
+    final userEmail = user.email ?? 'Guest';
     final request = RideRequest(
       id: '',
-      studentId: userEmail,
+      studentId: userEmail, // Use Email for persistence with anonymous auth
       studentName: userEmail.split('@')[0],
       pickup: _pickup!,
       drop: _drop!,
@@ -475,8 +484,13 @@ class _RideTrackingScreenState extends ConsumerState<RideTrackingScreen> {
       ),
     );
     if (confirmed == true) {
-      final userEmail = ref.read(authProvider).email ?? 'Guest';
-      await ref.read(rideServiceProvider).cancelRide(_activeRideId!, userEmail);
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final userEmail = user.email ?? 'Guest';
+        await ref.read(rideServiceProvider).cancelRide(_activeRideId!, userEmail);
+      } else {
+        // Fallback or error? Just clear local state
+      }
       if (mounted) {
         _resetBooking();
         ScaffoldMessenger.of(context).showSnackBar(

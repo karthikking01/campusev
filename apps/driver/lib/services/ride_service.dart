@@ -111,9 +111,9 @@ class RideService {
     final userDoc = _firestore.collection('users').doc(studentId);
     final userSnapshot = await userDoc.get();
     
-    int currentScore = 50; // Default starting score for new users
+    int currentScore = 100; // Default starting score for new users
     if (userSnapshot.exists) {
-      currentScore = (userSnapshot.data()?['trustScore'] ?? 50) as int;
+      currentScore = (userSnapshot.data()?['trustScore'] ?? 100) as int;
     }
     
     // Calculate new score with bounds

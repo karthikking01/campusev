@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import MapComponent from './MapComponent';
 
-import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 
 function AdminDashboard({ onLogout }) {
     const [users, setUsers] = useState([]);
     const [rides, setRides] = useState([]);
+    const [stops, setStops] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
 
     // Password Change State
@@ -30,9 +31,18 @@ function AdminDashboard({ onLogout }) {
             setRides(ridesData);
         });
 
+        const unsubscribeStops = onSnapshot(collection(db, 'stops'), (snapshot) => {
+            const stopsData = snapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }));
+            setStops(stopsData);
+        });
+
         return () => {
             unsubscribeUsers();
             unsubscribeRides();
+            unsubscribeStops();
         };
     }, []);
 
@@ -51,12 +61,13 @@ function AdminDashboard({ onLogout }) {
     });
 
     // Filter Users for Search
-    const filteredUsers = users.filter(u =>
-        searchTerm && (
-            (u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase()))
-        )
-    );
+    const filteredUsers = users.filter(u => {
+        const name = (u.name || '').toString().toLowerCase();
+        const email = (u.email || '').toString().toLowerCase();
+        const search = searchTerm.toLowerCase();
+
+        return searchTerm && (name.includes(search) || email.includes(search));
+    });
 
     const handleRestoreTrust = async (uid) => {
         try {
@@ -87,6 +98,50 @@ function AdminDashboard({ onLogout }) {
 
     const [darkMode, setDarkMode] = useState(false);
 
+    const seedMockRides = async () => {
+        if (stops.length < 2) {
+            alert("Need at least 2 stops to seed data.");
+            return;
+        }
+
+        const batch = writeBatch(db);
+        const count = 10;
+
+        for (let i = 0; i < count; i++) {
+            const pickup = stops[Math.floor(Math.random() * stops.length)];
+            let drop = stops[Math.floor(Math.random() * stops.length)];
+
+            // Ensure drop is different from pickup
+            while (drop.id === pickup.id) {
+                drop = stops[Math.floor(Math.random() * stops.length)];
+            }
+
+            const docRef = doc(collection(db, 'ride_requests'));
+            const data = {
+                studentId: `mock_user_${i}@nitj.ac.in`,
+                studentName: `Mock User ${i}`,
+                pickup: pickup.name,
+                drop: drop.name,
+                pickupLat: pickup.lat,
+                pickupLng: pickup.lng,
+                priorityScore: Math.random() > 0.8 ? 100 : 10, // 20% high priority
+                status: 'pending',
+                createdAt: new Date().toISOString(),
+                isMedical: Math.random() > 0.8,
+                hasLuggage: Math.random() > 0.5
+            };
+            batch.set(docRef, data);
+        }
+
+        try {
+            await batch.commit();
+            alert(`Seeded ${count} mock rides!`);
+        } catch (e) {
+            console.error(e);
+            alert("Failed to seed data: " + e.message);
+        }
+    };
+
     // Dark Mode Styles
     const theme = {
         bg: darkMode ? '#121212' : '#ffffff',
@@ -100,7 +155,10 @@ function AdminDashboard({ onLogout }) {
     };
 
     return (
-        <div style={{ padding: '20px', fontFamily: 'Arial', backgroundColor: theme.bg, color: theme.text, minHeight: '100vh', transition: 'all 0.3s ease' }}>
+        <div style={{
+            padding: '20px', fontFamily: 'Arial', backgroundColor: theme.bg, color: theme.text, minHeight: '100vh', transition: 'all 0.3s ease'
+        }
+        }>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h1>CampusEV Admin Dashboard</h1>
                 <button
@@ -126,41 +184,43 @@ function AdminDashboard({ onLogout }) {
             </div>
 
             {/* Password Change Modal */}
-            {showPasswordModal && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
-                }}>
-                    <div style={{ backgroundColor: theme.panelBg, padding: '20px', borderRadius: '8px', width: '300px', border: `1px solid ${theme.borderColor}` }}>
-                        <h3>Change Admin Password</h3>
-                        <form onSubmit={handleChangePassword}>
-                            <input
-                                type="password"
-                                placeholder="New Password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                style={{ width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
-                                required
-                            />
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPasswordModal(false)}
-                                    style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'gray', color: 'white', border: 'none', borderRadius: '4px' }}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'blue', color: 'white', border: 'none', borderRadius: '4px' }}
-                                >
-                                    Save
-                                </button>
-                            </div>
-                        </form>
+            {
+                showPasswordModal && (
+                    <div style={{
+                        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                        backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
+                    }}>
+                        <div style={{ backgroundColor: theme.panelBg, padding: '20px', borderRadius: '8px', width: '300px', border: `1px solid ${theme.borderColor}` }}>
+                            <h3>Change Admin Password</h3>
+                            <form onSubmit={handleChangePassword}>
+                                <input
+                                    type="password"
+                                    placeholder="New Password"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    style={{ width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+                                    required
+                                />
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPasswordModal(false)}
+                                        style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'gray', color: 'white', border: 'none', borderRadius: '4px' }}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: 'blue', color: 'white', border: 'none', borderRadius: '4px' }}
+                                    >
+                                        Save
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
-                </div>
-            )}
+                )
+            }
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
 
@@ -220,7 +280,10 @@ function AdminDashboard({ onLogout }) {
 
             {/* User Search & Management Panel */}
             <div style={{ marginTop: '20px', border: `1px solid ${theme.borderColor}`, padding: '15px', borderRadius: '8px', backgroundColor: theme.panelBg }}>
-                <h2>Search & Manage Users</h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                    <h2>Search & Manage Users</h2>
+                    <span>Total Users: {users.length}</span>
+                </div>
                 <input
                     type="text"
                     placeholder="Search by name or email..."
@@ -252,21 +315,23 @@ function AdminDashboard({ onLogout }) {
                             {filteredUsers.length === 0 ? (
                                 <tr><td colSpan="4" style={{ padding: '10px', textAlign: 'center' }}>No users found matching "{searchTerm}"</td></tr>
                             ) : (
-                                filteredUsers.map(user => (
+                                filteredUsers.slice(0, 5).map(user => (
                                     <tr key={user.uid} style={{ borderBottom: `1px solid ${theme.tableRowBorder}` }}>
                                         <td style={{ padding: '8px 0' }}>{user.name}</td>
                                         <td style={{ padding: '8px 0' }}>{user.email}</td>
-                                        <td style={{ padding: '8px 0', color: user.trustScore < 60 ? 'red' : 'green' }}>
-                                            {user.trustScore}
+                                        <td style={{ padding: '8px 0', color: (user.trustScore ?? 100) < 60 ? 'red' : 'green' }}>
+                                            {user.trustScore ?? 100}
                                         </td>
                                         <td>
-                                            {user.trustScore < 100 && (
+                                            {(user.trustScore ?? 100) < 100 ? (
                                                 <button
                                                     onClick={() => handleRestoreTrust(user.uid)}
                                                     style={{ cursor: 'pointer', padding: '5px 10px', backgroundColor: theme.buttonBg, color: theme.text, border: 'none', borderRadius: '4px' }}
                                                 >
                                                     Restore
                                                 </button>
+                                            ) : (
+                                                <span style={{ color: 'gray', fontSize: '0.9em' }}>Score Perfect</span>
                                             )}
                                         </td>
                                     </tr>
@@ -275,12 +340,28 @@ function AdminDashboard({ onLogout }) {
                         </tbody>
                     </table>
                 )}
-                {!searchTerm && <p style={{ color: 'gray' }}>Type to search for a user to manage their trust score.</p>}
+                {!searchTerm && users.length > 0 && <p style={{ color: 'gray' }}>Type to search for a user to manage their trust score.</p>}
+                {users.length === 0 && <p style={{ color: 'red' }}>No users loaded from database. Check Firestore rules or connection.</p>}
             </div>
 
             {/* Map Management Panel */}
             <div style={{ marginTop: '20px', border: `1px solid ${theme.borderColor}`, padding: '15px', borderRadius: '8px', backgroundColor: theme.panelBg }}>
-                <h2>Pickup & Drop-off Points</h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h2>Pickup & Drop-off Points</h2>
+                    <button
+                        onClick={seedMockRides}
+                        style={{
+                            padding: '8px 16px',
+                            backgroundColor: '#10b981',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '4px',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        🌱 Seed Mock Data (Heatmap)
+                    </button>
+                </div>
                 <p>Click on the map to add a stop. Click on a marker to remove it.</p>
                 <MapComponent />
             </div>
