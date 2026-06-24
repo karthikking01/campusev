@@ -21,9 +21,13 @@ Thumbs.db
 **/google-services.json
 **/GoogleService-Info.plist
 
-# Firebase debug logs
+# Firebase CLI and Debug Logs
+.firebase/
 firebase-debug.log
 firebase-debug.*.log
+
+# Build Artifacts
+public_deploy/
 
 # Flutter/Dart
 **/build/
